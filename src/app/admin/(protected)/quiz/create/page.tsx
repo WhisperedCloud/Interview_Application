@@ -155,8 +155,13 @@ export default function CreateQuizPage() {
     setCreating(true);
     setError(null);
 
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { router.push('/admin/login'); return; }
+    const isDemo = typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true';
+    let adminId = 'demo-admin-id';
+    if (!isDemo) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { router.push('/admin/login'); return; }
+      adminId = session.user.id;
+    }
 
     const from  = new Date(activeFrom);
     const until = new Date(activeUntil);
@@ -164,6 +169,12 @@ export default function CreateQuizPage() {
     if (until <= from) {
       setError('"Active Until" must be after "Active From".');
       setCreating(false);
+      return;
+    }
+
+    if (isDemo) {
+      alert('Demo mode: Quiz created locally!');
+      router.push(`/admin/quiz/manage/demo-quiz-id`);
       return;
     }
 
@@ -175,7 +186,7 @@ export default function CreateQuizPage() {
         type:         quizType,
         active_from:  from.toISOString(),
         active_until: until.toISOString(),
-        admin_id:     session.user.id,
+        admin_id:     adminId,
       }])
       .select();
 

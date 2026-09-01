@@ -24,17 +24,17 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://interviews.highonswift.com'),
+  metadataBase: new URL('https://interviews.novacore.com'),
 
   title: {
-    default: 'HOS Interview Portal — HighOnSwift',
-    template: '%s · HighOnSwift',
+    default: 'NovaCore Interview Portal — NovaCore',
+    template: '%s · NovaCore',
   },
   description:
-    'AI-powered interview management platform by HighOnSwift. Fast, practical, and business-ready hiring assessments.',
+    'AI-powered interview management platform by NovaCore. Fast, practical, and business-ready hiring assessments.',
 
   keywords: [
-    'HighOnSwift',
+    'NovaCore',
     'interview management',
     'hiring assessment',
     'HR platform',
@@ -42,16 +42,16 @@ export const metadata: Metadata = {
     'candidate quiz',
   ],
 
-  authors: [{ name: 'HighOnSwift', url: 'https://highonswift.com' }],
-  creator: 'HighOnSwift',
-  publisher: 'HighOnSwift',
+  authors: [{ name: 'NovaCore', url: 'https://novacore.com' }],
+  creator: 'NovaCore',
+  publisher: 'NovaCore',
 
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://interview.highonswift.com',
-    siteName: 'HOS Interview Portal',
-    title: 'HOS Interview Portal — HighOnSwift',
+    url: 'https://interview.novacore.com',
+    siteName: 'NovaCore Interview Portal',
+    title: 'NovaCore Interview Portal — NovaCore',
     description:
       'AI-powered interview management. Fast. Practical. Business-Ready.',
     images: [
@@ -59,18 +59,18 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'HighOnSwift Interview Portal',
+        alt: 'NovaCore Interview Portal',
       },
     ],
   },
 
   twitter: {
     card: 'summary_large_image',
-    title: 'HOS Interview Portal — HighOnSwift',
+    title: 'NovaCore Interview Portal — NovaCore',
     description:
       'AI-powered interview management. Fast. Practical. Business-Ready.',
     images: ['/og-image.png'],
-    creator: '@highonswift',
+    creator: '@novacore',
   },
 
   icons: {

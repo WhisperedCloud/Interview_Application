@@ -33,7 +33,7 @@ function LogoMark({ size = 28 }: { size?: number }) {
       <path d="M6 14C6 7 12 3 20 2C28 1 42 4 45 14C48 24 44 38 36 44C28 50 14 46 8 38C2 30 6 21 6 14Z" fill="#e8483a"/>
       <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle"
         fill="white" fontSize="22" fontWeight="700"
-        fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">H</text>
+        fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">N</text>
     </svg>
   );
 }
@@ -521,7 +521,7 @@ export default function CandidateCodePage() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LogoMark size={24}/>
-          <span className="font-display font-bold text-charcoal-900 text-sm hidden sm:block">HighOnSwift</span>
+          <span className="font-display font-bold text-charcoal-900 text-sm hidden sm:block">NovaCore</span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>

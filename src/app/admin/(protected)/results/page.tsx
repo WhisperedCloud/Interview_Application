@@ -161,8 +161,21 @@ export default function ViewResults() {
 
   /* Fetch quiz list */
   useEffect(() => {
-    supabase.from('quizzes').select('*').order('created_at', { ascending: false })
-      .then(({ data }) => { setQuizzes(data || []); setLoadingQuizzes(false); });
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      setQuizzes([{ id: '1', title: 'Frontend Developer', domain: 'Engineering', type: 'mcq' } as any]);
+      setLoadingQuizzes(false);
+      return;
+    }
+    const fetchQ = async () => {
+      try {
+        const { data } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
+        setQuizzes(data || []);
+      } catch (e) {
+        console.error(e);
+      }
+      setLoadingQuizzes(false);
+    };
+    fetchQ();
   }, []);
 
   const [totalTestCases, setTotalTestCases] = useState<number>(0);
@@ -174,21 +187,34 @@ export default function ViewResults() {
     setSelectOpen(false);
     setLoadingResults(true);
     setSearch('');
-    const { data } = await supabase.from('results').select('*').eq('quiz_id', quiz.id);
-    setResults(data || []);
+    
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      setResults([
+        { id: 'r1', quiz_id: '1', candidate_name: 'Alice Demo', score: 80, answers: { 'q1': 'a' }, created_at: new Date().toISOString(), tab_switch_count: 0 } as any,
+        { id: 'r2', quiz_id: '1', candidate_name: 'Bob Demo', score: 40, answers: { 'q1': 'b' }, created_at: new Date().toISOString(), tab_switch_count: 2 } as any
+      ]);
+      setTotalTestCases(0);
+      setLoadingResults(false);
+      return;
+    }
 
-    if (quiz.type === 'coding') {
-      const { data: questions } = await supabase.from('coding_questions').select('id').eq('quiz_id', quiz.id);
-      if (questions && questions.length > 0) {
-        const questionIds = questions.map(q => q.id);
-        const { data: testCases } = await supabase.from('test_cases').select('id').in('question_id', questionIds);
-        setTotalTestCases(testCases?.length || 0);
+    try {
+      const { data } = await supabase.from('results').select('*').eq('quiz_id', quiz.id);
+      setResults(data || []);
+
+      if (quiz.type === 'coding') {
+        const { data: questions } = await supabase.from('coding_questions').select('id').eq('quiz_id', quiz.id);
+        if (questions && questions.length > 0) {
+          const questionIds = questions.map(q => q.id);
+          const { data: testCases } = await supabase.from('test_cases').select('id').in('question_id', questionIds);
+          setTotalTestCases(testCases?.length || 0);
+        } else {
+          setTotalTestCases(0);
+        }
       } else {
         setTotalTestCases(0);
       }
-    } else {
-      setTotalTestCases(0);
-    }
+    } catch(e) { console.error(e); }
 
     setLoadingResults(false);
   };

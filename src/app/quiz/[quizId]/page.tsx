@@ -11,7 +11,7 @@ function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M6 14C6 7 12 3 20 2C28 1 42 4 45 14C48 24 44 38 36 44C28 50 14 46 8 38C2 30 6 21 6 14Z" fill="#e8483a" />
-      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">H</text>
+      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">N</text>
     </svg>
   );
 }
@@ -30,7 +30,7 @@ function LoadingSkeleton() {
         <div className="flex items-center gap-2.5">
           <LogoMark size={36} />
           <div className="flex flex-col leading-none">
-            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">HighOnSwift</span>
+            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">NovaCore</span>
             <span className="text-[10px] font-medium text-charcoal-400 tracking-wide uppercase">Interview Portal</span>
           </div>
         </div>
@@ -81,7 +81,7 @@ function ErrorState({ message }: { message: string }) {
         <div className="flex items-center gap-2.5">
           <LogoMark size={36} />
           <div className="flex flex-col leading-none">
-            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">HighOnSwift</span>
+            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">NovaCore</span>
             <span className="text-[10px] font-medium text-charcoal-400 tracking-wide uppercase">Interview Portal</span>
           </div>
         </div>
@@ -245,7 +245,7 @@ export default function CandidateEntry() {
         <div className="flex items-center gap-2.5">
           <LogoMark size={36} />
           <div className="flex flex-col leading-none">
-            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">HighOnSwift</span>
+            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">NovaCore</span>
             <span className="text-[10px] font-medium text-charcoal-400 tracking-wide uppercase">Interview Portal</span>
           </div>
         </div>
@@ -277,7 +277,7 @@ export default function CandidateEntry() {
                   {quiz?.title}
                 </h1>
                 <p className="text-charcoal-400 text-sm font-medium mb-4">
-                  by HighOnSwift Recruitment
+                  by NovaCore Recruitment
                 </p>
 
                 {/* Info chips */}
@@ -515,7 +515,7 @@ export default function CandidateEntry() {
           {/* Below card — branding */}
           <p className="text-center text-xs text-charcoal-400 mt-5 font-medium">
             Powered by{' '}
-            <span className="text-brand-600 font-semibold">HighOnSwift</span>
+            <span className="text-brand-600 font-semibold">NovaCore</span>
             {' '}· AI Solutions. Fast. Practical. Business-Ready.
           </p>
         </div>

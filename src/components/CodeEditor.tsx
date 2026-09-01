@@ -90,7 +90,7 @@ export default function CodeEditor({
   const [langConfirm, setLangConfirm] = useState<CodingLanguage | null>(null);
 
   const handleBeforeMount: BeforeMount = useCallback((monaco) => {
-    monaco.editor.defineTheme('hos-light', {
+    monaco.editor.defineTheme('novacore-light', {
       base:    'vs',
       inherit: true,
       rules: [
@@ -269,7 +269,7 @@ export default function CodeEditor({
           height={editorHeight}
           language={MONACO_LANG[language]}
           value={value}
-          theme="hos-light"
+          theme="novacore-light"
           beforeMount={handleBeforeMount}
           onMount={handleMount}
           onChange={v => onChange(v ?? '')}

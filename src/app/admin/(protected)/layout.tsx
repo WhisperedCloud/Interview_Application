@@ -10,7 +10,7 @@ function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M6 14C6 7 12 3 20 2C28 1 42 4 45 14C48 24 44 38 36 44C28 50 14 46 8 38C2 30 6 21 6 14Z" fill="#e8483a" />
-      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">H</text>
+      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">N</text>
     </svg>
   );
 }
@@ -119,6 +119,13 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
 
   useEffect(() => {
     const checkUser = async () => {
+      // Check for demo session first
+      if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+        setUserEmail('demo@novacore.com');
+        setLoading(false);
+        return;
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         router.push('/admin/login');
@@ -132,7 +139,11 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
 
   const handleSignOut = async () => {
     setSigningOut(true);
-    await supabase.auth.signOut();
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      localStorage.removeItem('demo_session');
+    } else {
+      await supabase.auth.signOut();
+    }
     router.push('/admin/login');
   };
 
@@ -150,7 +161,7 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
       <div className="flex items-center gap-3 px-4 py-5 mb-2">
         <LogoMark size={36} />
         <div className="flex flex-col leading-none min-w-0">
-          <span className="font-display font-bold text-white text-base tracking-tight">HighOnSwift</span>
+          <span className="font-display font-bold text-white text-base tracking-tight">NovaCore</span>
           <span className="text-white/35 text-[9px] font-medium tracking-widest uppercase truncate">Interview Portal</span>
         </div>
       </div>
@@ -291,7 +302,7 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
 
           <div className="flex items-center gap-2">
             <LogoMark size={26} />
-            <span className="font-display font-bold text-charcoal-900 text-sm">HighOnSwift</span>
+            <span className="font-display font-bold text-charcoal-900 text-sm">NovaCore</span>
           </div>
 
           <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">

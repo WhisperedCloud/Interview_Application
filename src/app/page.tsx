@@ -29,7 +29,7 @@ function LogoMark({ size = 48 }: { size?: number }) {
         fontFamily="Plus Jakarta Sans, DM Sans, sans-serif"
         letterSpacing="-0.5"
       >
-        H
+        N
       </text>
     </svg>
   );
@@ -90,7 +90,7 @@ export default function Home() {
           <LogoMark size={38} />
           <div className="flex flex-col leading-none">
             <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">
-              HighOnSwift
+              NovaCore
             </span>
             <span className="text-[10px] font-medium text-charcoal-400 tracking-wide uppercase">
               Interview Portal
@@ -166,7 +166,7 @@ export default function Home() {
             leading-relaxed max-w-xl mb-8
           "
         >
-          The HighOnSwift Interview Portal helps your HR team create,
+          The NovaCore Interview Portal helps your HR team create,
           manage, and evaluate candidate assessments — all in one place.
         </p>
 
@@ -268,14 +268,14 @@ export default function Home() {
         <div className="flex items-center gap-2">
           <LogoMark size={20} />
           <span className="font-display font-semibold text-xs text-charcoal-400">
-            HighOnSwift
+            NovaCore
           </span>
         </div>
         <p className="text-xs text-charcoal-400 font-medium">
           AI Solutions. Fast. Practical. Business-Ready.
         </p>
         <p className="text-xs text-charcoal-400">
-          © {new Date().getFullYear()} HighOnSwift. All rights reserved.
+          © {new Date().getFullYear()} NovaCore. All rights reserved.
         </p>
       </footer>
 

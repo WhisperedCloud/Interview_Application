@@ -9,7 +9,7 @@ function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M6 14C6 7 12 3 20 2C28 1 42 4 45 14C48 24 44 38 36 44C28 50 14 46 8 38C2 30 6 21 6 14Z" fill="#e8483a" />
-      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">H</text>
+      <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill="white" fontSize="22" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="-0.5">N</text>
     </svg>
   );
 }
@@ -116,6 +116,13 @@ export default function AdminLogin() {
     setLoading(true);
     setError(null);
 
+    // Demo account bypass
+    if (email === 'demo@novacore.com' && password === 'demo123') {
+      localStorage.setItem('demo_session', 'true');
+      router.push('/admin/dashboard');
+      return;
+    }
+
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
@@ -149,7 +156,7 @@ export default function AdminLogin() {
           <div className="flex items-center gap-3 mb-12">
             <LogoMark size={42} />
             <div className="flex flex-col leading-none">
-              <span className="font-display font-bold text-white text-xl tracking-tight">HighOnSwift</span>
+              <span className="font-display font-bold text-white text-xl tracking-tight">NovaCore</span>
               <span className="text-white/40 text-[10px] font-medium tracking-widest uppercase">Interview Portal</span>
             </div>
           </div>
@@ -218,7 +225,7 @@ export default function AdminLogin() {
         <div className="lg:hidden flex items-center gap-2.5 mb-10">
           <LogoMark size={36} />
           <div className="flex flex-col leading-none">
-            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">HighOnSwift</span>
+            <span className="font-display font-bold text-charcoal-900 text-lg tracking-tight">NovaCore</span>
             <span className="text-[10px] font-medium text-charcoal-400 tracking-wide uppercase">Interview Portal</span>
           </div>
         </div>
@@ -260,7 +267,7 @@ export default function AdminLogin() {
                 type="email"
                 value={email}
                 onChange={setEmail}
-                placeholder="admin@highonswift.com"
+                placeholder="demo@novacore.com"
                 autoComplete="email"
                 icon={
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -316,6 +323,16 @@ export default function AdminLogin() {
                   </>
                 )}
               </button>
+
+              {/* Demo Hint */}
+              <div className="text-center pt-2 pb-1">
+                <p className="text-xs text-charcoal-400 font-medium">
+                  Try the demo account: <br className="sm:hidden" />
+                  <span className="text-charcoal-600 font-semibold cursor-pointer underline decoration-warm-300 hover:text-brand-600 transition-colors" onClick={() => { setEmail('demo@novacore.com'); setPassword('demo123'); }}>
+                    demo@novacore.com / demo123
+                  </span>
+                </p>
+              </div>
             </form>
           </div>
         </div>

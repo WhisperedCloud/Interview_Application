@@ -393,9 +393,20 @@ export default function ManageQuizzesPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fetchQuizzes = useCallback(async () => {
-    const { data } = await supabase
-      .from('quizzes').select('*').order('created_at', { ascending: false });
-    if (data) setQuizzes(data);
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      setQuizzes([
+        { id: '1', title: 'Frontend Developer', domain: 'Engineering', active_from: new Date(Date.now() - 86400000).toISOString(), active_until: new Date(Date.now() + 86400000).toISOString(), admin_id: 'demo-admin-id', created_at: new Date().toISOString(), type: 'mcq' } as any,
+        { id: '2', title: 'Marketing Manager', domain: 'Marketing', active_from: new Date(Date.now() + 86400000).toISOString(), active_until: new Date(Date.now() + 172800000).toISOString(), admin_id: 'demo-admin-id', created_at: new Date().toISOString(), type: 'mcq' } as any
+      ]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const { data } = await supabase
+        .from('quizzes').select('*').order('created_at', { ascending: false });
+      if (data) setQuizzes(data);
+    } catch(e) { console.error(e); }
     setLoading(false);
   }, []);
 
@@ -412,6 +423,14 @@ export default function ManageQuizzesPage() {
   const handleSaveQuiz = async (newTitle: string, newDomain: string, newFrom: string, newUntil: string) => {
     if (!editingQuiz) return;
     setSaving(true);
+    
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      alert('Demo mode: Quiz changes saved locally!');
+      setEditingQuiz(null);
+      setSaving(false);
+      return;
+    }
+
     const { error } = await supabase
       .from('quizzes')
       .update({
@@ -429,6 +448,14 @@ export default function ManageQuizzesPage() {
   const handleDelete = async () => {
     if (!deletingQuiz) return;
     setDeleting(true);
+
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      alert('Demo mode: Quiz deleted!');
+      setDeletingQuiz(null);
+      setDeleting(false);
+      return;
+    }
+
     // Delete questions first (FK constraint)
     await supabase.from('questions').delete().eq('quiz_id', deletingQuiz.id);
     const { error } = await supabase.from('quizzes').delete().eq('id', deletingQuiz.id);

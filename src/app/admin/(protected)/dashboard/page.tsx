@@ -114,20 +114,43 @@ export default function Dashboard() {
   const [totalQs, setTotalQs] = useState(0);
 
   const fetchQuizzes = useCallback(async () => {
-    const { data } = await supabase
-      .from('quizzes')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (data) setQuizzes(data);
-    const { data: resultsData } = await supabase.from('results').select('*');
-    if (resultsData) {
-      setResults(resultsData);
-      if (resultsData[0]) setTotalQs(Object.keys(resultsData[0].answers ?? {}).length);
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+      setQuizzes([
+        { id: '1', title: 'Frontend Developer', domain: 'Engineering', active_from: new Date(Date.now() - 86400000).toISOString(), active_until: new Date(Date.now() + 86400000).toISOString(), admin_id: 'demo-admin-id', created_at: new Date().toISOString() } as any,
+        { id: '2', title: 'Marketing Manager', domain: 'Marketing', active_from: new Date(Date.now() + 86400000).toISOString(), active_until: new Date(Date.now() + 172800000).toISOString(), admin_id: 'demo-admin-id', created_at: new Date().toISOString() } as any
+      ]);
+      setResults([
+        { id: 'r1', quiz_id: '1', candidate_name: 'Alice', score: 80, answers: { 'q1': 'a' } } as any,
+        { id: 'r2', quiz_id: '1', candidate_name: 'Bob', score: 40, answers: { 'q1': 'b' } } as any
+      ]);
+      setTotalQs(1);
+      return;
+    }
+
+    try {
+      const { data } = await supabase
+        .from('quizzes')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (data) setQuizzes(data);
+      const { data: resultsData } = await supabase.from('results').select('*');
+      if (resultsData) {
+        setResults(resultsData);
+        if (resultsData[0]) setTotalQs(Object.keys(resultsData[0].answers ?? {}).length);
+      }
+    } catch (e) {
+      console.error(e);
     }
   }, []);
 
   useEffect(() => {
     (async () => {
+      if (typeof window !== 'undefined' && localStorage.getItem('demo_session') === 'true') {
+        setAdminId('demo-admin-id');
+        await fetchQuizzes();
+        setLoading(false);
+        return;
+      }
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { router.push('/admin/login'); return; }
       setAdminId(session.user.id);

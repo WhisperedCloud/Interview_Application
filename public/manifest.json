@@ -1,6 +1,6 @@
 {
-  "name": "HOS Interview Portal",
-  "short_name": "HOS Interview",
+  "name": "NovaCore Interview Portal",
+  "short_name": "NovaCore Interview",
   "description": "AI-powered interview management platform.",
   "start_url": "/",
   "display": "standalone",
