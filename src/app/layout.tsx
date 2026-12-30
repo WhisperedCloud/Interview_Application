@@ -1,23 +1,27 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, DM_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
 /* ============================================================
    FONTS
    ============================================================ */
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
-  style: ['normal', 'italic'],
+// The font files live in ./fonts, so a build never has to download them.
+// (Fetching them from Google Fonts during the build made deploys fail at random.)
+const plusJakartaSans = localFont({
+  src: [
+    { path: './fonts/plus-jakarta-sans-latin-wght-normal.woff2', weight: '200 800', style: 'normal' },
+    { path: './fonts/plus-jakarta-sans-latin-wght-italic.woff2', weight: '200 800', style: 'italic' },
+  ],
   variable: '--font-display',
   display: 'swap',
   preload: true,
 });
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal', 'italic'],
+const dmSans = localFont({
+  src: [
+    { path: './fonts/dm-sans-latin-wght-normal.woff2', weight: '100 1000', style: 'normal' },
+    { path: './fonts/dm-sans-latin-wght-italic.woff2', weight: '100 1000', style: 'italic' },
+  ],
   variable: '--font-body',
   display: 'swap',
   preload: true,
