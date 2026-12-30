@@ -61,6 +61,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  const { healthy, service } = await checkExecutionHealth();
-  return NextResponse.json({ status: healthy ? 'ok' : 'unavailable', service }, { status: healthy ? 200 : 503 });
+  const { healthy, service, reason } = await checkExecutionHealth();
+  const database_key_set = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const ok = healthy && database_key_set;
+  return NextResponse.json({ status: ok ? 'ok' : 'unavailable', service, reason, database_key_set }, { status: ok ? 200 : 503 });
 }

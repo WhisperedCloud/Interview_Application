@@ -67,12 +67,12 @@ async function call<T>(path: string, init: RequestInit = {}, tries = 3): Promise
   throw new ExecutionServiceError(`Judge0 request failed: ${reason}`);
 }
 
-export async function checkExecutionHealth(): Promise<{ healthy: boolean; service: string }> {
+export async function checkExecutionHealth(): Promise<{ healthy: boolean; service: string; reason?: string }> {
   try {
     await call('/about', {}, 1);
     return { healthy: true, service: service().name };
-  } catch {
-    return { healthy: false, service: service().name };
+  } catch (e) {
+    return { healthy: false, service: service().name, reason: e instanceof Error ? e.message : String(e) };
   }
 }
 
