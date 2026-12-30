@@ -1,149 +1,66 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runCode, isValidLanguage, checkExecutionHealth } from '@/lib/execute';
-import { ExecuteRequest } from '@/lib/types';
+import { createClient } from '@supabase/supabase-js';
+import { runCode, isValidLanguage, checkExecutionHealth, ExecutionServiceError } from '@/lib/execute';
+import type { TestCase } from '@/lib/types';
 
-const MAX_CODE_LENGTH  = 50_000;
-const MAX_TEST_CASES   = 20;
-const MAX_INPUT_LENGTH = 10_000;
+export const maxDuration = 60;
 
+const MAX_CODE_LENGTH = 50_000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
+
+// The browser sends only the question's id. Test cases are read here, so private ones never reach the candidate.
 export async function POST(req: NextRequest) {
-  let body: unknown;
+  let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json(
-      { error: 'Invalid JSON body.' },
-      { status: 400 },
-    );
+    return fail(400, 'Invalid JSON body.');
   }
+  if (!body || typeof body !== 'object') return fail(400, 'Request body must be a JSON object.');
 
-  if (!body || typeof body !== 'object') {
-    return NextResponse.json(
-      { error: 'Request body must be a JSON object.' },
-      { status: 400 },
-    );
-  }
-
-  const { language, code, mode, test_cases } =
-    body as Record<string, unknown>;
-
+  const { question_id, language, code, mode } = body;
+  if (typeof question_id !== 'string' || !UUID.test(question_id)) return fail(400, 'question_id must be a valid id.');
   if (typeof language !== 'string' || !isValidLanguage(language)) {
-    return NextResponse.json(
-      { error: 'Invalid language. Supported: python3, javascript, c.' },
-      { status: 400 },
-    );
+    return fail(400, 'Invalid language. Supported: python3, javascript, c.');
   }
+  if (typeof code !== 'string' || !code.trim()) return fail(400, 'Write some code first.');
+  if (code.length > MAX_CODE_LENGTH) return fail(400, `Code is longer than ${MAX_CODE_LENGTH} characters.`);
+  if (mode !== 'test' && mode !== 'submit') return fail(400, 'mode must be "test" or "submit".');
 
-  if (typeof code !== 'string' || code.trim().length === 0) {
-    return NextResponse.json(
-      { error: 'code must be a non-empty string.' },
-      { status: 400 },
-    );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    // Without this key private test cases are hidden from us, and grading would quietly skip them
+    console.error('[/api/execute] SUPABASE_SERVICE_ROLE_KEY or the Supabase URL is missing.');
+    return fail(503, 'The code runner is not set up yet. Your code has not been graded.');
   }
-  if (code.length > MAX_CODE_LENGTH) {
-    return NextResponse.json(
-      { error: `code exceeds maximum length of ${MAX_CODE_LENGTH} characters.` },
-      { status: 400 },
-    );
-  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
 
-  if (mode !== 'test' && mode !== 'submit') {
-    return NextResponse.json(
-      { error: 'mode must be "test" or "submit".' },
-      { status: 400 },
-    );
-  }
+  const { data: question, error: questionError } = await db
+    .from('coding_questions').select('language_options').eq('id', question_id).maybeSingle();
+  if (questionError) return fail(503, 'Could not load the question. Please try again.');
+  if (!question) return fail(404, 'Question not found.');
+  if (!question.language_options?.includes(language)) return fail(400, 'This question does not accept that language.');
 
-  if (!Array.isArray(test_cases) || test_cases.length === 0) {
-    return NextResponse.json(
-      { error: 'test_cases must be a non-empty array.' },
-      { status: 400 },
-    );
-  }
-  if (test_cases.length > MAX_TEST_CASES) {
-    return NextResponse.json(
-      { error: `Too many test cases. Maximum is ${MAX_TEST_CASES}.` },
-      { status: 400 },
-    );
-  }
-
-  for (let i = 0; i < test_cases.length; i++) {
-    const tc = test_cases[i];
-    if (
-      typeof tc !== 'object' || tc === null ||
-      typeof tc.id              !== 'string'  ||
-      typeof tc.input           !== 'string'  ||
-      typeof tc.expected_output !== 'string'  ||
-      typeof tc.is_public       !== 'boolean'
-    ) {
-      return NextResponse.json(
-        {
-          error: `test_cases[${i}] must have: ` +
-                 `id (string), input (string), expected_output (string), is_public (boolean).`,
-        },
-        { status: 400 },
-      );
-    }
-    if (tc.input.length > MAX_INPUT_LENGTH) {
-      return NextResponse.json(
-        { error: `test_cases[${i}].input exceeds ${MAX_INPUT_LENGTH} characters.` },
-        { status: 400 },
-      );
-    }
-  }
-
-  if (!process.env.RAPIDAPI_KEY) {
-    return NextResponse.json(
-      {
-        error:       'Code execution is not configured. RAPIDAPI_KEY is missing.',
-        setup_error: true,
-      },
-      { status: 503 },
-    );
-  }
-
-  const healthy = await checkExecutionHealth();
-  if (!healthy) {
-    return NextResponse.json(
-      {
-        error:        'Code execution service is temporarily unavailable. ' +
-                      'Check your RAPIDAPI_KEY or try again shortly.',
-        service_down: true,
-      },
-      { status: 503 },
-    );
-  }
-
-  const executeReq: ExecuteRequest = { language, code, mode, test_cases };
+  let query = db.from('test_cases').select('*').eq('question_id', question_id);
+  if (mode === 'test') query = query.eq('is_public', true);
+  const { data: cases, error: casesError } = await query.order('created_at', { ascending: true });
+  if (casesError) return fail(503, 'Could not load the test cases. Please try again.');
+  if (!cases?.length) return fail(422, mode === 'test' ? 'There are no public test cases to run.' : 'This question has no test cases.');
 
   try {
-    const result = await runCode(executeReq);
-    return NextResponse.json(result, { status: 200 });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unexpected execution error.';
-    console.error('[/api/execute] Unhandled error:', message);
-    return NextResponse.json(
-      { error: 'An unexpected error occurred. Please try again.' },
-      { status: 500 },
-    );
+    return NextResponse.json(await runCode(language, code, cases as TestCase[]));
+  } catch (err) {
+    console.error('[/api/execute]', err instanceof Error ? err.message : err);
+    return err instanceof ExecutionServiceError
+      ? fail(503, 'The code runner is unavailable right now. Your code has not been graded. Please try again in a minute.')
+      : fail(500, 'Something went wrong. Your code has not been graded. Please try again.');
   }
 }
 
 export async function GET() {
-  const keySet = !!process.env.RAPIDAPI_KEY;
-  const healthy = keySet ? await checkExecutionHealth() : false;
-
-  return NextResponse.json(
-    {
-      status:    healthy ? 'ok' : keySet ? 'degraded' : 'unconfigured',
-      service:   'Judge0 CE via RapidAPI',
-      key_set:   keySet,
-      message:   !keySet
-        ? 'RAPIDAPI_KEY is not set in environment variables.'
-        : healthy
-        ? 'Code execution service is operational.'
-        : 'Judge0 API is unreachable or key is invalid.',
-    },
-    { status: healthy ? 200 : 503 },
-  );
+  const { healthy, service } = await checkExecutionHealth();
+  return NextResponse.json({ status: healthy ? 'ok' : 'unavailable', service }, { status: healthy ? 200 : 503 });
 }

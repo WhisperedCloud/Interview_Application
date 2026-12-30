@@ -7,7 +7,7 @@ A full-stack platform built with Next.js, allowing administrators to create tech
 - **Admin Dashboard**: Create, manage, and monitor quizzes and coding questions.
 - **Interactive Quiz Player**: A user-friendly interface for candidates to take quizzes and submit answers.
 - **In-Browser Code Editor**: Powered by `@monaco-editor/react`, providing a VS Code-like coding experience directly in the browser.
-- **Remote Code Execution**: Securely runs code submissions (Python, JavaScript, C) against test cases using the Judge0 CE API via RapidAPI.
+- **Remote Code Execution**: Runs Python, JavaScript and C submissions against test cases in Judge0's sandbox, from the server. Private test cases are never sent to the candidate's browser by the app.
 - **Backend & Authentication**: Powered by Supabase for fast, real-time database capabilities and authentication.
 
 ## Tech Stack
@@ -17,7 +17,7 @@ A full-stack platform built with Next.js, allowing administrators to create tech
 - **Styling**: Tailwind CSS
 - **Code Editor**: Monaco Editor (`@monaco-editor/react`)
 - **Database & Auth**: [Supabase](https://supabase.com/)
-- **Code Execution Engine**: Judge0 CE (via RapidAPI)
+- **Code Execution Engine**: Judge0 CE
 
 ## Prerequisites
 
@@ -25,7 +25,7 @@ Before you begin, ensure you have the following installed and set up:
 - **Node.js** (v18 or higher recommended)
 - **npm** or **yarn**
 - A **Supabase** project
-- A **RapidAPI** account with a subscription to the [Judge0 CE API](https://rapidapi.com/judge0-official/api/judge0-ce)
+- Optional: a **RapidAPI** key for the [Judge0 CE API](https://rapidapi.com/judge0-official/api/judge0-ce), or your own Judge0 server
 
 ## Getting Started
 
@@ -55,11 +55,15 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 # App URL (useful for absolute routing or callbacks)
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 
-# RapidAPI Key for Code Execution (Judge0)
+# Required to run code. Server-only, so never prefix it with NEXT_PUBLIC_.
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+
+# Code execution (optional). With neither set, Judge0's free public service is used.
 RAPIDAPI_KEY=your_rapidapi_judge0_key
+JUDGE0_URL=https://your-own-judge0-server
 ```
 
-*Note: Without the `RAPIDAPI_KEY`, the remote code execution features will be disabled or return a 503 Service Unavailable error.*
+*Note: The free public service has no uptime promise, so set `RAPIDAPI_KEY` or `JUDGE0_URL` for real interviews. If the runner is down, candidates see a message and nothing is graded. Open `/api/execute` to check its status.*
 
 ### 3. Run the Development Server
 
@@ -85,4 +89,5 @@ Open [http://localhost:3000](http://localhost:3000) in your browser to see the a
 - `npm run dev` - Starts the development server.
 - `npm run build` - Builds the application for production.
 - `npm run start` - Starts the production server.
+- `npm test` - Tests the code runner.
 - `npm run lint` - Runs ESLint to catch formatting and code quality issues.

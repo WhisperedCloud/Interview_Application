@@ -93,8 +93,8 @@ export interface ExecuteResponse {
 }
 
 export interface ExecuteRequest {
-  language: string;
+  question_id: string;
+  language: CodingLanguage;
   code: string;
   mode: 'test' | 'submit';
-  test_cases: any[];
 }

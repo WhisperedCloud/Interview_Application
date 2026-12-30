@@ -124,29 +124,20 @@ function TestResultRow({ result, index }: { result: TestCaseResult; index: numbe
   );
 }
 
+interface Submission {
+  title: string;
+  language: CodingLanguage;
+  code: string;
+  result: ExecuteResponse;
+}
+
+const AUTO_SUBMIT_TRIES   = 8;
+const AUTO_SUBMIT_WAIT_MS = 15_000;
+
 export default function CandidateCodePage() {
   const { quizId }         = useParams();
   const router             = useRouter();
   const { tabSwitchCount } = useAntiCheat();
-
-  const pyodideRef = useRef<any>(null);
-
-  useEffect(() => {
-    const script    = document.createElement('script');
-    script.src      = 'https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js';
-    script.async    = true;
-    document.head.appendChild(script);
-    return () => { try { document.head.removeChild(script); } catch {} };
-  }, []);
-
-  const getPyodide = useCallback(async () => {
-    if (pyodideRef.current) return pyodideRef.current;
-    const pyodide = await (globalThis as any).loadPyodide({
-      indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.0/full/',
-    });
-    pyodideRef.current = pyodide;
-    return pyodide;
-  }, []);
 
   const [quiz,             setQuiz]            = useState<Quiz | null>(null);
   const [problems,         setProblems]        = useState<CodingQuestion[]>([]);
@@ -163,7 +154,7 @@ export default function CandidateCodePage() {
   const [runError,         setRunError]        = useState<string | null>(null);
   const [timeLeft,         setTimeLeft]        = useState(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const scoresRef = useRef<Record<string, number>>({});
+  const submissionsRef = useRef<Record<string, Submission>>({});
   const currentProblem  = problems[currentIdx] ?? null;
   const isLastProblem   = currentIdx === problems.length - 1;
   const currentCode     = currentProblem ? (codeMap[currentProblem.id] ?? LANGUAGE_META[langMap[currentProblem.id] ?? 'python3'].defaultCode) : '';
@@ -213,7 +204,7 @@ export default function CandidateCodePage() {
       const tcMap: Record<string, TestCase[]> = {};
       await Promise.all(qData.map(async (q) => {
         const { data: tcData } = await supabase
-          .from('test_cases').select('*').eq('question_id', q.id);
+          .from('test_cases').select('*').eq('question_id', q.id).eq('is_public', true);
         tcMap[q.id] = tcData ?? [];
       }));
       setAllTestCases(tcMap);
@@ -244,7 +235,7 @@ export default function CandidateCodePage() {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timerRef.current!);
-          handleTimeUp();
+          handleTimeUpRef.current();
           return 0;
         }
         return prev - 1;
@@ -254,134 +245,26 @@ export default function CandidateCodePage() {
     return () => clearInterval(timerRef.current!);
   }, [currentIdx, loading]);
 
-  const runOneCase = useCallback(async (
-    lang:     CodingLanguage,
-    code:     string,
-    tc:       TestCase,
-  ): Promise<TestCaseResult> => {
-    const start = Date.now();
-
-    const normalize = (s: string) =>
-      s.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-      .split('\n').map(l => l.trimEnd()).join('\n').trim();
-
-    let actualRaw = '';
-    let errorMsg: string | null = null;
-
-    try {
-      if (lang === 'python3') {
-        const pyodide = await getPyodide();
-        pyodide.globals.set('_user_code', code);
-        pyodide.globals.set('_stdin_data', tc.input);
-
-        const result = await pyodide.runPythonAsync(`
-          import sys
-          from io import StringIO
-          sys.stdin  = StringIO(_stdin_data)
-          _out = StringIO()
-          _err = StringIO()
-          sys.stdout = _out
-          sys.stderr = _err
-          try:
-              exec(_user_code, {})
-          except Exception as _e:
-              print(str(_e), file=_err)
-          sys.stdout = sys.__stdout__
-          sys.stderr = sys.__stderr__
-          (_out.getvalue(), _err.getvalue())
-        `);
-        const [stdout, stderr] = result.toJs();
-        actualRaw = stdout ?? '';
-        if (stderr?.trim()) errorMsg = stderr.trim();
-
-      } else {
-        const workerSrc = `
-        self.onmessage = function(e) {
-          const { code, input } = e.data;
-          const _lines = input.split('\\n');
-          let _li = 0;
-          const readline = () => _lines[_li++] ?? '';
-          const _out = [];
-          const _origLog = console.log;
-          console.log = (...a) => _out.push(a.map(String).join(' '));
-          try {
-            eval(code);
-            self.postMessage({ out: _out.join('\\n'), err: null });
-          } catch(e) {
-            self.postMessage({ out: '', err: e.toString() });
-          } finally {
-            console.log = _origLog;
-          }
-        };`;
-        const blob   = new Blob([workerSrc], { type: 'application/javascript' });
-        const url    = URL.createObjectURL(blob);
-        const worker = new Worker(url);
-
-        const { out, err } = await new Promise<{ out: string; err: string | null }>((resolve) => {
-          const timer = setTimeout(() => {
-            worker.terminate();
-            resolve({ out: '', err: 'Time limit exceeded' });
-          }, 5000);
-          worker.onmessage = (ev) => {
-            clearTimeout(timer);
-            worker.terminate();
-            resolve(ev.data);
-          };
-          worker.onerror = (ev) => {
-            clearTimeout(timer);
-            worker.terminate();
-            resolve({ out: '', err: ev.message });
-          };
-          worker.postMessage({ code, input: tc.input });
-        });
-
-        URL.revokeObjectURL(url);
-        actualRaw = out;
-        if (err) errorMsg = err;
-      }
-    } catch (e: unknown) {
-      errorMsg = e instanceof Error ? e.message : 'Execution error';
-    }
-
-    const passed = !errorMsg && normalize(actualRaw) === normalize(tc.expected_output);
-    return {
-      test_case_id:    tc.id,
-      input:           tc.input,
-      expected_output: tc.expected_output,
-      actual_output:   actualRaw,
-      passed,
-      error:           errorMsg,
-      time_ms:         Date.now() - start,
-      is_public:       tc.is_public,
-    };
-  }, [getPyodide]);
-
   const executeCode = useCallback(async (
-    mode:      'test' | 'submit',
-    problem:   CodingQuestion,
-    code:      string,
-    lang:      CodingLanguage,
-    testCases: TestCase[],
-  ): Promise<ExecuteResponse | null> => {
-    const cases = mode === 'test'
-      ? testCases.filter(tc => tc.is_public)
-      : testCases;
-
-    if (cases.length === 0) {
-      alert(mode === 'test' ? 'No public test cases to run.' : 'No test cases found.');
-      return null;
+    mode:    'test' | 'submit',
+    problem: CodingQuestion,
+    code:    string,
+    lang:    CodingLanguage,
+  ): Promise<ExecuteResponse> => {
+    let res: Response;
+    try {
+      res = await fetch('/api/execute', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ question_id: problem.id, language: lang, code, mode }),
+      });
+    } catch {
+      throw new Error('Could not reach the server. Check your connection and try again.');
     }
-
-    const results: TestCaseResult[] = [];
-    for (const tc of cases) {
-      const r = await runOneCase(lang, code, tc);
-      results.push(r);
-    }
-
-    const passed  = results.filter(r => r.passed).length;
-    const total   = results.length;
-    return { results, passed, total, success: passed === total && total > 0 };
-  }, [runOneCase]);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error(data?.error ?? 'Could not run your code. Please try again.');
+    return data;
+  }, []);
 
   const handleTestRun = async () => {
     if (!currentProblem) return;
@@ -391,11 +274,9 @@ export default function CandidateCodePage() {
     setRunSummary(null);
     setActiveTab('testcases');
     try {
-      const result = await executeCode('test', currentProblem, currentCode, currentLang, currentTestCases);
-      if (result) {
-        setTestRunResults(result.results);
-        setRunSummary({ passed: result.passed, total: result.total });
-      }
+      const result = await executeCode('test', currentProblem, currentCode, currentLang);
+      setTestRunResults(result.results);
+      setRunSummary({ passed: result.passed, total: result.total });
     } catch (err: unknown) {
       setRunError(err instanceof Error ? err.message : 'Execution failed.');
     } finally {
@@ -403,7 +284,7 @@ export default function CandidateCodePage() {
     }
   };
 
-  const submitCurrentAndAdvance = useCallback(async (autoSubmit = false) => {
+  const submitCurrentAndAdvance = useCallback(async (autoSubmit = false, attempt = 1) => {
     if (!currentProblem) return;
     if (!autoSubmit && isLastProblem) {
       if (!confirm('Submit your final solution? This cannot be undone.')) return;
@@ -414,26 +295,35 @@ export default function CandidateCodePage() {
 
     try {
       const result = await executeCode(
-        'submit', currentProblem, currentCode, currentLang, currentTestCases,
+        'submit', currentProblem, currentCode, currentLang,
       );
-      scoresRef.current[currentProblem.id] = result?.passed ?? 0;
+      submissionsRef.current[currentProblem.id] = {
+        title: currentProblem.title, language: currentLang, code: currentCode, result,
+      };
 
       if (isLastProblem) {
         const candidateName = localStorage.getItem(`candidate_name_${quizId}`) ?? 'Unknown';
-        const totalScore    = Object.values(scoresRef.current).reduce((a, b) => a + b, 0);
-        const allResults: TestCaseResult[] = result?.results ?? [];
+        const submitted     = problems.flatMap(p => submissionsRef.current[p.id] ?? []);
+        const totalScore    = submitted.reduce((sum, x) => sum + x.result.passed, 0);
+        const allResults    = submitted.flatMap(x => x.result.results);
+        const allCode       = submitted.length === 1
+          ? submitted[0].code
+          : submitted.map((x, i) =>
+              `===== Problem ${i + 1}: ${x.title} (${LANGUAGE_META[x.language].label}) =====\n${x.code}`,
+            ).join('\n\n');
 
-        await supabase.from('results').insert([{
+        const { error: saveError } = await supabase.from('results').insert([{
           quiz_id:          quizId,
           candidate_name:   candidateName,
           score:            totalScore,
           answers:          {},
           tab_switch_count: tabSwitchCount,
           submission_type:  'coding',
-          code:             currentCode,
-          language:         currentLang,
+          code:             allCode,
+          language:         Array.from(new Set(submitted.map(x => x.language))).join(', '),
           test_results:     allResults,
         }]);
+        if (saveError) throw new Error('Your answers could not be saved. Please submit again.');
 
         problems.forEach(p => {
           localStorage.removeItem(`code_q_${p.id}`);
@@ -454,17 +344,25 @@ export default function CandidateCodePage() {
         setIsSubmitting(false);
       }
     } catch (err: unknown) {
+      if (autoSubmit && attempt < AUTO_SUBMIT_TRIES) {
+        // Time is up, so keep the editor closed and try again with the same code
+        setTimeout(() => submitCurrentAndAdvance(true, attempt + 1), AUTO_SUBMIT_WAIT_MS);
+        return;
+      }
       setRunError(err instanceof Error ? err.message : 'Submission failed. Please try again.');
+      setActiveTab('testcases');
       setIsSubmitting(false);
     }
   }, [
-    currentProblem, currentCode, currentLang, currentTestCases,
+    currentProblem, currentCode, currentLang,
     isLastProblem, currentIdx, problems, quizId, tabSwitchCount,
     executeCode, router, startTimer,
   ]);
 
-  const handleTimeUp = useCallback(() => {
-    submitCurrentAndAdvance(true);
+  // The countdown starts once per problem, so it reads the latest code through this ref
+  const handleTimeUpRef = useRef(() => {});
+  useEffect(() => {
+    handleTimeUpRef.current = () => { submitCurrentAndAdvance(true); };
   }, [submitCurrentAndAdvance]);
 
   const isUrgent  = timeLeft <= 60;
@@ -533,17 +431,17 @@ export default function CandidateCodePage() {
                 fontSize: 11, fontWeight: 700, fontFamily: 'Plus Jakarta Sans, sans-serif',
                 flexShrink: 0,
                 background: i === currentIdx ? '#e8483a'
-                  : scoresRef.current[p.id] !== undefined ? '#22c55e'
+                  : submissionsRef.current[p.id] !== undefined ? '#22c55e'
                   : '#f5f4f2',
-                color: i === currentIdx || scoresRef.current[p.id] !== undefined
+                color: i === currentIdx || submissionsRef.current[p.id] !== undefined
                   ? '#ffffff' : '#6d6d6d',
                 border: `2px solid ${i === currentIdx ? '#e8483a'
-                  : scoresRef.current[p.id] !== undefined ? '#22c55e' : '#e2deda'}`,
+                  : submissionsRef.current[p.id] !== undefined ? '#22c55e' : '#e2deda'}`,
               }}>
-                {scoresRef.current[p.id] !== undefined ? '✓' : i + 1}
+                {submissionsRef.current[p.id] !== undefined ? '✓' : i + 1}
               </div>
               {i < problems.length - 1 && (
-                <div style={{ width: 16, height: 2, background: scoresRef.current[p.id] !== undefined ? '#22c55e' : '#e2deda', borderRadius: 2 }}/>
+                <div style={{ width: 16, height: 2, background: submissionsRef.current[p.id] !== undefined ? '#22c55e' : '#e2deda', borderRadius: 2 }}/>
               )}
             </div>
           ))}
