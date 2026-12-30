@@ -7,7 +7,7 @@ A full-stack platform built with Next.js, allowing administrators to create tech
 - **Admin Dashboard**: Create, manage, and monitor quizzes and coding questions.
 - **Interactive Quiz Player**: A user-friendly interface for candidates to take quizzes and submit answers.
 - **In-Browser Code Editor**: Powered by `@monaco-editor/react`, providing a VS Code-like coding experience directly in the browser.
-- **Remote Code Execution**: Runs Python, JavaScript and C submissions against test cases in Judge0's sandbox, from the server. Private test cases are never sent to the candidate's browser by the app.
+- **Code Execution**: Runs submissions against test cases. With a Judge0 service set up, Python, JavaScript and C run in Judge0's sandbox from the server and private test cases never reach the browser. Without one, Python and JavaScript run inside the candidate's browser for free (no C, and private test cases are loaded into the browser to grade against).
 - **Backend & Authentication**: Powered by Supabase for fast, real-time database capabilities and authentication.
 
 ## Tech Stack
@@ -63,7 +63,7 @@ RAPIDAPI_KEY=your_rapidapi_judge0_key
 JUDGE0_URL=https://your-own-judge0-server
 ```
 
-*Note: The free public service has no uptime promise, so set `RAPIDAPI_KEY` or `JUDGE0_URL` for real interviews. If the runner is down, candidates see a message and nothing is graded. Open `/api/execute` to check its status.*
+*Note: When the Judge0 service is missing, refuses the key or is down, the coding page switches to the in-browser runner by itself. Open `/api/execute` to check the service's status. The tighter test case rules in `supabase_schema.sql` are meant for the Judge0 setup: with the in-browser runner they limit grading to the sample test cases.*
 
 ### 3. Run the Development Server
 

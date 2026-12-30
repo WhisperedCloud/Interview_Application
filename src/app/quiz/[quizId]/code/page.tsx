@@ -10,6 +10,7 @@ import {
   TestCaseResult, ExecuteResponse,
 } from '@/lib/types';
 import { useAntiCheat } from '@/hooks/useAntiCheat';
+import { runInBrowser } from '@/lib/browserRunner';
 
 const CodeEditor = dynamic(() => import('@/components/CodeEditor'), {
   ssr: false,
@@ -245,12 +246,18 @@ export default function CandidateCodePage() {
     return () => clearInterval(timerRef.current!);
   }, [currentIdx, loading]);
 
+  // Code runs on the server when a code-running service is set up. When it is
+  // not (the server answers 503), Python and JavaScript run in this browser instead.
+  const useBrowserRunner = useRef(false);
+
   const executeCode = useCallback(async (
     mode:    'test' | 'submit',
     problem: CodingQuestion,
     code:    string,
     lang:    CodingLanguage,
   ): Promise<ExecuteResponse> => {
+    if (useBrowserRunner.current) return runInBrowser(problem.id, lang, code, mode);
+
     let res: Response;
     try {
       res = await fetch('/api/execute', {
@@ -260,6 +267,10 @@ export default function CandidateCodePage() {
       });
     } catch {
       throw new Error('Could not reach the server. Check your connection and try again.');
+    }
+    if (res.status === 503) {
+      useBrowserRunner.current = true;
+      return runInBrowser(problem.id, lang, code, mode);
     }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) throw new Error(data?.error ?? 'Could not run your code. Please try again.');
